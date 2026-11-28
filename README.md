@@ -271,25 +271,26 @@ http://localhost:8000
 
 ```text
 restaurant-food-ordering-website/
-│
-├── admin/               # Administrator panel
-├── connection/          # Database connection
-├── css/                 # Stylesheets
-├── js/                  # JavaScript files
-├── scss/                # SCSS source
-├── images/              # Website and food images
-├── fonts/               # Font resources
-├── database/            # SQL database files
-│
-├── index.php            # Homepage
-├── login.php            # User login
-├── registration.php     # User registration
-├── restaurants.php      # Restaurant listing
-├── dishes.php           # Restaurant dishes
-├── product-action.php   # Cart operations
-├── checkout.php         # Order placement
-├── your_orders.php      # User order history
-└── README.md
+|
+├── index.php            Home: recommendation blocks, categories, restaurant list
+├── search.php           Dish / restaurant / category search
+├── restaurants.php      All restaurants
+├── dishes.php           One restaurant's menu + cart sidebar
+├── product-action.php   Cart logic (add / remove / empty), included by dishes.php
+├── checkout.php         Place the order (cash on delivery)
+├── your_orders.php      Customer's order history and status
+├── delete_orders.php    Cancel an order
+├── login.php / registration.php / logout.php
+├── connection/connect.php   Database connection (shared by site and admin)
+├── includes/            recommender.php (engine), rec_ui.php (cards)
+├── migrations/ seed/    Schema changes, demo catalogue, synthetic demo orders (+ remove script)
+├── tests/               Oracle unit tests, end-to-end scripts, offline evaluation
+├── tools/build_seed.py  Deterministic generator for the seed files and placeholder images
+├── admin/               Admin panel (dashboard, CRUD pages, order updates)
+├── online_rest.sql      Database dump (use this one)
+├── SQL/online_rest.sql  Older 2018 dump
+├── css/ js/ scss/ fonts/ images/   Theme assets
+└── docs/                Workflow, blueprint and project documentation
 ```
 
 ---
