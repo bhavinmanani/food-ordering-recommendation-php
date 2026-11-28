@@ -4,6 +4,7 @@
 include("connection/connect.php");  //include connection file
 error_reporting(0);  // using to hide undefine undex errors
 session_start(); //start temp session until logout/browser closed
+require_once __DIR__ . "/includes/rec_ui.php"; // recommendation helpers
 
 ?>
 
@@ -23,6 +24,7 @@ session_start(); //start temp session until logout/browser closed
     <link href="css/animate.css" rel="stylesheet">
     <!-- Custom styles for this template -->
     <link href="css/style.css" rel="stylesheet">
+    <link href="css/recommendations.css" rel="stylesheet">
 </head>
 
 <body class="home">
@@ -72,11 +74,9 @@ session_start(); //start temp session until logout/browser closed
                     <h1>Order Delivery & Take-Out </h1>
                     <h5 class="font-white space-xs">Find restaurants, specials, and coupons for free</h5>
                     <div class="banner-form">
-                        <form class="form-inline">
-                            <div class="form-group">
-                                <label class="sr-only" for="exampleInputAmount">I would like to eat....</label>
-
-
+                        <form class="search-box" method="get" action="search.php">
+                            <input class="form-control" type="search" name="q" maxlength="60" placeholder="I would like to eat... (pizza, biryani, paneer)">
+                            <button class="btn theme-btn" type="submit">Search</button>
                         </form>
                     </div>
                     <div class="steps">
@@ -124,42 +124,23 @@ session_start(); //start temp session until logout/browser closed
 
 
 
-        <!-- Popular block starts -->
-        <section class="popular">
-            <div class="container">
-                <div class="title text-xs-center m-b-30">
-                    <h2>Popular Dishes of the Month</h2>
-                    <p class="lead">The easiest way to your favourite food</p>
-                </div>
-                <div class="row">
-                    <?php
-
-                    $query_res = mysqli_query($db, "SELECT * FROM dishes WHERE d_id BETWEEN 15 AND 25");
-                    while ($r = mysqli_fetch_array($query_res)) {
-
-                        echo '  <div class="col-xs-12 col-sm-6 col-md-4 food-item">
-														<div class="food-item-wrap">
-															<div class="figure-wrap bg-image" data-image-src="admin/Res_img/dishes/' . $r['img'] . '">
-																<div class="rating pull-left"> <i class="fa fa-star"></i> <i class="fa fa-star"></i> <i class="fa fa-star"></i> <i class="fa fa-star"></i> <i class="fa fa-star-o"></i> </div>
-																<div class="review pull-right"><a href="#">198 reviews</a> </div>
-															</div>
-															<div class="content">
-																<h5><a href="dishes.php?res_id=' . $r['rs_id'] . '">' . $r['title'] . '</a></h5>
-																<div class="product-name">' . $r['slogan'] . '</div>
-																<div class="price-btn-block"> <span class="price">₹' . $r['price'] . '</span> <a href="dishes.php?res_id=' . $r['rs_id'] . '" class="btn theme-btn-dash pull-right">Order Now</a> </div>
-															</div>
-															
-														</div>
-												</div>';
-
-                    }
-
-
-                    ?>
-                </div>
-            </div>
-        </section>
-        <!-- Popular block ends -->
+        <!-- Recommendation blocks start (logic: includes/recommender.php) -->
+        <?php
+        $uid = !empty($_SESSION["user_id"]) ? (int) $_SESSION["user_id"] : 0;
+        $shown = array();
+        if ($uid) {
+            $again = rec_order_again($db, $uid, 3);
+            echo rec_section("Order again", "Dishes you have ordered before", $again);
+            foreach ($again as $r) { $shown[] = (int) $r["d_id"]; }
+            $foru = rec_for_user($db, $uid, 6);
+            echo rec_section("Recommended for you", "Based on what you and customers with similar orders chose", $foru);
+            foreach ($foru as $r) { $shown[] = (int) $r["d_id"]; }
+        }
+        $pop = rec_popular($db, 6, 30, $shown, null, false, array("Drinks", "Sides"));
+        echo rec_section("Popular Dishes of the Month", "Counted from orders placed in the last 30 days", $pop);
+        foreach ($pop as $r) { $shown[] = (int) $r["d_id"]; }
+        ?>
+        <!-- Recommendation blocks end -->
         <!-- How it works block starts -->
         <section class="how-it-works">
             <div class="container">
@@ -226,41 +207,7 @@ session_start(); //start temp session until logout/browser closed
             </div>
         </section>
         <!-- How it works block ends -->
-        <!-- Popular block starts -->
-        <section class="popular">
-            <div class="container">
-                <div class="title text-xs-center m-b-30">
-                    <h2>Popular Dishes of the Month</h2>
-                    <p class="lead">The easiest way to your favourite food</p>
-                </div>
-                <div class="row">
-                    <?php
-
-                    $query_res = mysqli_query($db, "SELECT * FROM dishes WHERE d_id BETWEEN 15 AND 25");
-                    while ($r = mysqli_fetch_array($query_res)) {
-
-                        echo '  <div class="col-xs-12 col-sm-6 col-md-4 food-item">
-														<div class="food-item-wrap">
-															<div class="figure-wrap bg-image" data-image-src="admin/Res_img/dishes/' . $r['img'] . '">
-																<div class="rating pull-left"> <i class="fa fa-star"></i> <i class="fa fa-star"></i> <i class="fa fa-star"></i> <i class="fa fa-star"></i> <i class="fa fa-star-o"></i> </div>
-																<div class="review pull-right"><a href="#">198 reviews</a> </div>
-															</div>
-															<div class="content">
-																<h5><a href="dishes.php?res_id=' . $r['rs_id'] . '">' . $r['title'] . '</a></h5>
-																<div class="product-name">' . $r['slogan'] . '</div>
-																<div class="price-btn-block"> <span class="price">₹' . $r['price'] . '</span> <a href="dishes.php?res_id=' . $r['rs_id'] . '" class="btn theme-btn-dash pull-right">Order Now</a> </div>
-															</div>
-															
-														</div>
-												</div>';
-
-                    }
-
-
-                    ?>
-                </div>
-            </div>
-        </section>
+        <?php echo rec_section("New on the menu", "Recently added dishes", rec_new_dishes($db, 3, $shown, null, false, array("Drinks", "Sides"))); ?>
         <!-- Featured restaurants starts -->
         <section class="featured-restaurants">
             <div class="container">

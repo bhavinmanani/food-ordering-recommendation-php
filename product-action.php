@@ -2,7 +2,8 @@
 if(!empty($_GET["action"])) 
 {
 $productId = isset($_GET['id']) ? htmlspecialchars($_GET['id']) : '';
-$quantity = isset($_POST['quantity']) ? htmlspecialchars($_POST['quantity']) : '';
+$quantity = isset($_POST['quantity']) ? max(1, min(20, (int) $_POST['quantity'])) : 0;
+$productId = (int) $productId;
 
 switch($_GET["action"])
  {
@@ -12,6 +13,7 @@ switch($_GET["action"])
 								$stmt->bind_param('i',$productId);
 								$stmt->execute();
 								$productDetails = $stmt->get_result()->fetch_object();
+								if (!$productDetails) { break; }
                                 $itemArray = array($productDetails->d_id=>array('title'=>$productDetails->title, 'd_id'=>$productDetails->d_id, 'quantity'=>$quantity, 'price'=>$productDetails->price));
 					if(!empty($_SESSION["cart_item"])) 
 					{

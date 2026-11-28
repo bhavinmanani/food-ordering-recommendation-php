@@ -3,6 +3,7 @@
 <?php
 include("connection/connect.php");
 include_once 'product-action.php';
+require_once __DIR__ . "/includes/rec_ui.php";
 error_reporting(0);
 session_start();
 if (empty($_SESSION["user_id"])) {
@@ -10,20 +11,35 @@ if (empty($_SESSION["user_id"])) {
 } else {
 
 
-    foreach ($_SESSION["cart_item"] as $item) {
-
+    $item_total = 0;
+    $cart = !empty($_SESSION["cart_item"]) ? $_SESSION["cart_item"] : array();
+    foreach ($cart as $item) {
         $item_total += ($item["price"] * $item["quantity"]);
+    }
 
-        if ($_POST['submit']) {
-
-            $SQL = "insert into users_orders(u_id,title,quantity,price) values('" . $_SESSION["user_id"] . "','" . $item["title"] . "','" . $item["quantity"] . "','" . $item["price"] . "')";
-
-            mysqli_query($db, $SQL);
-
+    // Place the order: ONE order_ref for the whole basket, d_id stored per line, prepared statement.
+    // (order_ref + d_id are what the recommender learns "bought together" from.)
+    if (!empty($_POST['submit']) && !empty($cart)) {
+        $uidInt = (int) $_SESSION["user_id"];
+        $orderRef = 'W' . $uidInt . '-' . time() . '-' . bin2hex(random_bytes(2));
+        $withIds = rec_is_ready($db);
+        if ($withIds) {
+            $ins = $db->prepare("insert into users_orders(u_id,d_id,order_ref,title,quantity,price) values(?,?,?,?,?,?)");
+        } else {
+            $ins = $db->prepare("insert into users_orders(u_id,title,quantity,price) values(?,?,?,?)");
+        }
+        $ok = true;
+        foreach ($cart as $item) {
+            $did = (int) $item["d_id"]; $qty = (int) $item["quantity"]; $pr = (float) $item["price"]; $ttl = (string) $item["title"];
+            if ($withIds) { $ins->bind_param('iissid', $uidInt, $did, $orderRef, $ttl, $qty, $pr); }
+            else          { $ins->bind_param('isid', $uidInt, $ttl, $qty, $pr); }
+            $ok = $ins->execute() && $ok;
+        }
+        if ($ok) {
             $success = "Thankyou! Your Order Placed successfully!";
-
-
-
+            unset($_SESSION["cart_item"]);
+            $cart = array();
+            $item_total = 0;
         }
     }
     ?>
@@ -45,6 +61,7 @@ if (empty($_SESSION["user_id"])) {
         <link href="css/animate.css" rel="stylesheet">
         <!-- Custom styles for this template -->
         <link href="css/style.css" rel="stylesheet">
+    <link href="css/recommendations.css" rel="stylesheet">
     </head>
 
     <body>
@@ -153,6 +170,7 @@ if (empty($_SESSION["user_id"])) {
                                                     </div>
                                                 </div>
                                                 <!--cart summary-->
+                                                <?php if (!empty($cart)) { echo rec_mini_list("Customers also ordered", rec_for_cart($db, array_keys($cart), null, 3)); } ?>
                                                 <div class="payment-option">
                                                     <ul class=" list-unstyled">
                                                         <li>

@@ -4,6 +4,8 @@
 include("connection/connect.php"); // connection to db
 error_reporting(0);
 session_start();
+require_once __DIR__ . "/includes/rec_ui.php";
+$resId = isset($_GET["res_id"]) ? (int) $_GET["res_id"] : 0; // numeric only: closes the SQL injection on res_id
 
 include_once 'product-action.php'; //including controller
 
@@ -26,6 +28,7 @@ include_once 'product-action.php'; //including controller
     <link href="css/animate.css" rel="stylesheet">
     <!-- Custom styles for this template -->
     <link href="css/style.css" rel="stylesheet">
+    <link href="css/recommendations.css" rel="stylesheet">
 </head>
 
 <body>
@@ -74,14 +77,14 @@ include_once 'product-action.php'; //including controller
                         <li class="col-xs-12 col-sm-4 link-item"><span>1</span><a href="restaurants.php">Choose
                                 Restaurant</a></li>
                         <li class="col-xs-12 col-sm-4 link-item active"><span>2</span><a
-                                href="dishes.php?res_id=<?php echo $_GET['res_id']; ?>">Pick Your favorite food</a></li>
+                                href="dishes.php?res_id=<?php echo $resId; ?>">Pick Your favorite food</a></li>
                         <li class="col-xs-12 col-sm-4 link-item"><span>3</span><a href="#">Order and Pay online</a></li>
                     </ul>
                 </div>
             </div>
             <!-- end:Top links -->
             <!-- start: Inner page hero -->
-            <?php $ress = mysqli_query($db, "select * from restaurant where rs_id='$_GET[res_id]'");
+            <?php $ress = mysqli_query($db, "select * from restaurant where rs_id=$resId");
             $rows = mysqli_fetch_array($ress);
 
             ?>
@@ -157,7 +160,7 @@ include_once 'product-action.php'; //including controller
 
                                         <div class="title-row">
                                             <?php echo $item["title"]; ?><a
-                                                href="dishes.php?res_id=<?php echo $_GET['res_id']; ?>&action=remove&id=<?php echo $item["d_id"]; ?>">
+                                                href="dishes.php?res_id=<?php echo $resId; ?>&action=remove&id=<?php echo $item["d_id"]; ?>">
                                                 <i class="fa fa-trash pull-right"></i></a>
                                         </div>
 
@@ -190,10 +193,11 @@ include_once 'product-action.php'; //including controller
                                     <p>TOTAL</p>
                                     <h3 class="value"><strong><?php echo "₹" . $item_total; ?></strong></h3>
                                     <p>Free Shipping</p>
-                                    <a href="checkout.php?res_id=<?php echo $_GET['res_id']; ?>&action=check"
+                                    <a href="checkout.php?res_id=<?php echo $resId; ?>&action=check"
                                         class="btn theme-btn btn-lg">Checkout</a>
                                 </div>
                             </div>
+                            <?php if (!empty($_SESSION["cart_item"])) { echo rec_mini_list("Goes well with your cart", rec_for_cart($db, array_keys($_SESSION["cart_item"]), $resId, 3)); } ?>
 
 
 
@@ -207,7 +211,7 @@ include_once 'product-action.php'; //including controller
                         <div class="menu-widget" id="2">
                             <div class="widget-heading">
                                 <h3 class="widget-title text-dark">
-                                    POPULAR ORDERS Delicious hot food! <a class="btn btn-link pull-right"
+                                    Menu <a class="btn btn-link pull-right"
                                         data-toggle="collapse" href="#popular2" aria-expanded="true">
                                         <i class="fa fa-angle-right pull-right"></i>
                                         <i class="fa fa-angle-down pull-right"></i>
@@ -217,28 +221,33 @@ include_once 'product-action.php'; //including controller
                             </div>
                             <div class="collapse in" id="popular2">
                                 <?php  // display values and item of food/dishes
-                                $stmt = $db->prepare("select * from dishes where rs_id='$_GET[res_id]'");
+                                $orderSql = rec_is_ready($db) ? " order by FIELD(dish_category,'Starters','Main Course','Sides','Desserts','Drinks'), d_id" : " order by d_id";
+                                $stmt = $db->prepare("select * from dishes where rs_id=?" . $orderSql);
+                                $stmt->bind_param('i', $resId);
                                 $stmt->execute();
                                 $products = $stmt->get_result();
+                                $lastCat = null;
                                 if (!empty($products)) {
                                     foreach ($products as $product) {
-
-
-
+                                        if (isset($product['dish_category']) && $product['dish_category'] !== $lastCat) {
+                                            $lastCat = $product['dish_category'];
+                                            echo '<h6 class="menu-cat-title">' . rec_h($lastCat) . '</h6>';
+                                        }
                                         ?>
-                                        <div class="food-item">
+                                        <div class="food-item" id="dish-<?php echo (int) $product['d_id']; ?>">
                                             <div class="row">
                                                 <div class="col-xs-12 col-sm-12 col-lg-8">
                                                     <form method="post"
-                                                        action='dishes.php?res_id=<?php echo $_GET['res_id']; ?>&action=add&id=<?php echo $product['d_id']; ?>'>
+                                                        action='dishes.php?res_id=<?php echo $resId; ?>&action=add&id=<?php echo $product['d_id']; ?>'>
                                                         <div class="rest-logo pull-left">
                                                             <a class="restaurant-logo pull-left"
                                                                 href="#"><?php echo '<img src="admin/Res_img/dishes/' . $product['img'] . '" alt="Food logo">'; ?></a>
                                                         </div>
                                                         <!-- end:Logo -->
                                                         <div class="rest-descr">
-                                                            <h6><a href="#"><?php echo $product['title']; ?></a></h6>
-                                                            <p> <?php echo $product['slogan']; ?></p>
+                                                            <h6 class="dish-veg-line"><?php if (isset($product['is_veg'])) { echo '<span class="rec-diet ' . ($product['is_veg'] ? 'veg' : 'nonveg') . '"></span>'; } ?><a href="#dish-<?php echo (int) $product['d_id']; ?>"><?php echo rec_h($product['title']); ?></a></h6>
+                                                            <p> <?php echo rec_h($product['slogan']); ?></p>
+                                                            <?php if (!empty($product['description'])) { echo '<p class="dish-desc">' . rec_h($product['description']) . '</p>'; } ?>
                                                         </div>
                                                         <!-- end:Description -->
                                                 </div>
@@ -277,43 +286,12 @@ include_once 'product-action.php'; //including controller
                                 <!-- /widget heading -->
                                 <div class="widget-heading">
                                     <h3 class="widget-title text-dark">
-                                        Popular tags
+                                        Browse by category
                                     </h3>
                                     <div class="clearfix"></div>
                                 </div>
                                 <div class="widget-body">
-                                    <ul class="tags">
-                                        <li> <a href="#" class="tag">
-                                                Coupons
-                                            </a> </li>
-                                        <li> <a href="#" class="tag">
-                                                Discounts
-                                            </a> </li>
-                                        <li> <a href="#" class="tag">
-                                                Deals
-                                            </a> </li>
-                                        <li> <a href="#" class="tag">
-                                                Amazon
-                                            </a> </li>
-                                        <li> <a href="#" class="tag">
-                                                Ebay
-                                            </a> </li>
-                                        <li> <a href="#" class="tag">
-                                                Fashion
-                                            </a> </li>
-                                        <li> <a href="#" class="tag">
-                                                Shoes
-                                            </a> </li>
-                                        <li> <a href="#" class="tag">
-                                                Kids
-                                            </a> </li>
-                                        <li> <a href="#" class="tag">
-                                                Travel
-                                            </a> </li>
-                                        <li> <a href="#" class="tag">
-                                                Hosting
-                                            </a> </li>
-                                    </ul>
+                                    <ul class="tags"><?php foreach (array("Starters","Main Course","Sides","Desserts","Drinks") as $c) { echo '<li><a href="search.php?q=' . rawurlencode($c) . '" class="tag">' . rec_h($c) . '</a></li>'; } ?></ul>
                                 </div>
                             </div>
                         </div>
